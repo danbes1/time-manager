@@ -1,34 +1,35 @@
 version: "3.8"
+services:
 
-tm_postgres:
-  image: postgres:17-alpine
-  container_name: timemanager_db
-  environment:
-    - POSTGRES_USER=${POSTGRES_USER:-tm_user}
-    - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-tm_password}
-    - POSTGRES_DB=${POSTGRES_DB:-time_manager}
-  ports:
-    - "54327:5432"
-  volumes:
-    -pgdata:/var/lib/postgresql/data
-  healthchecK:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tm_user} -d ${POSTGRES_DB:-time_manager}"]
-      interval: 3s
-      timeout: 3s
-      retries: 5
+  tm_postgres:
+    image: postgres:17-alpine
+    container_name: timemanager_db
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-tm_user}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-tm_password}
+      - POSTGRES_DB=${POSTGRES_DB:-time_manager}
+    ports:
+      - "54327:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tm_user} -d ${POSTGRES_DB:-time_manager}"]
+        interval: 3s
+        timeout: 3s
+        retries: 5
 
-tm_migrations:
-  image: migrate/migrate
-  container_name: timemanager_migrations
-  volumes:
-    - ./migrations:/migrations
-  command:
-    -path=/migrations
-    -database=postgres://${POSTGRES_USER:-tm_user}:${POSTGRES_PASSWORD:-tm_password}@postgres:5432/${POSTGRES_DB:-time_manager}?sslmode=disable
-    up
-  depends_on:
-    tm_postgres:
-      condition: service_healthy
+  tm_migrations:
+    image: migrate/migrate
+    container_name: timemanager_migrations
+    volumes:
+      - ./migrations:/migrations
+    command:
+      -path=/migrations
+      -database=postgres://${POSTGRES_USER:-tm_user}:${POSTGRES_PASSWORD:-tm_password}@postgres:5432/${POSTGRES_DB:-time_manager}?sslmode=disable
+      up
+    depends_on:
+      tm_postgres:
+        condition: service_healthy
 
 
 volumes:
