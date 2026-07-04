@@ -1,0 +1,9 @@
+.env
+.vscode/
+
+# Бинарники Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
