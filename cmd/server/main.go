@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"time"
 	"time-manager/internal/config"
+	"time-manager/internal/repository"
+	"time-manager/internal/service"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -25,6 +27,13 @@ func main() {
 	if err := dbPool.Ping(ctx); err != nil {
 		log.Fatalf("Критическая ошибка: база данных недоступна: %v", err)
 	}
+
+	userRepo := repository.NewUserRepository(dbPool)
+	contactRepo := repository.NewContactRepository(dbPool)
+
+	vCardSvc := service.NewVCardService()
+	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret)
+	contactSvc := service.NewContactService(contactRepo, vCardSvc)
 
 	http.HandleFunc("/test", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
