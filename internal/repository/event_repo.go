@@ -63,11 +63,11 @@ func (r *EventRepository) Create(ctx context.Context, e *models.Event, participa
 
 	queryParticipant := `
 		INSERT INTO event_participants (event_id, email, user_id)
-		VALUES ($1, $2, (SELECT id FROM users WHERE email = $2))
+		VALUES ($1, $2, (SELECT id FROM users WHERE email = $3))
 		ON CONFLICT (event_id, email) DO NOTHING
 	`
 	for _, email := range participantEmails {
-		_, err := tx.Exec(ctx, queryParticipant, e.ID, email)
+		_, err := tx.Exec(ctx, queryParticipant, e.ID, email, email)
 		if err != nil {
 			return 0, fmt.Errorf("failed to insert participant %s into tx: %w", email, err)
 		}

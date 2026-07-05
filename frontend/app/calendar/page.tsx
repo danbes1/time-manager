@@ -21,6 +21,63 @@ export default function CalendarPage() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isNavigatingRef = useRef(false);
 
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+  const [selectedHour, setSelectedHour] = useState<number | null>(null);
+  const [participantsInput, setParticipantsInput] = useState('');
+
+
+
+  const openCreateModal = (day: Date, hour: number) => {
+    setSelectedDay(day);
+    setSelectedHour(hour);
+    setIsModalOpen(true);
+  };
+
+  const handleCreateEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !selectedDay || selectedHour === null) return;
+
+    const startTime = new Date(selectedDay);
+    startTime.setHours(selectedHour, 0, 0, 0);
+
+    const endTime = new Date(startTime);
+    endTime.setHours(selectedHour + 1, 0, 0, 0);
+
+    const participantsArray = participantsInput
+      .split(',')
+      .map(email => email.trim())
+      .filter(email => email !== '');
+
+    try {
+      const response = await fetch(`${API_URL}/events`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          description,
+          start_time: startTime.toISOString(),
+          end_time: endTime.toISOString(),
+          participants: participantsArray
+        }),
+        credentials: 'include',
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Ошибка при создании события');
+
+      setIsModalOpen(false);
+      setTitle('');
+      setDescription('');
+      setParticipantsInput('');
+      fetchEvents();
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
   const fetchEvents = async () => {
     try {
       const response = await fetch(`${API_URL}/events`, {
@@ -192,7 +249,12 @@ export default function CalendarPage() {
                         <div key={dayIdx} className="border-r border-slate-200 last:border-0 p-1 relative bg-white group-hover:bg-slate-50/10 transition-colors h-full overflow-visible">
                           
                           {cellEvents.length === 0 && (
-                            <button className="absolute inset-0 w-full h-full opacity-0 group-hover:opacity-100 flex items-center justify-center text-slate-300 hover:text-indigo-600 hover:bg-indigo-50/30 text-lg font-light transition-all cursor-pointer z-10">+</button>
+                            <button 
+                              onClick={() => openCreateModal(day, hour)}
+                              className="absolute inset-0 w-full h-full opacity-0 group-hover:opacity-100 flex items-center justify-center text-slate-300 hover:text-indigo-600 hover:bg-indigo-50/30 text-lg font-light transition-all cursor-pointer z-10"
+                            >
+                              +
+                            </button>
                           )}
 
                           {cellEvents.map((event) => (
@@ -227,6 +289,60 @@ export default function CalendarPage() {
 
         </div>
       </main>
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white w-full max-w-md p-6 rounded-3xl border border-slate-200 shadow-xl space-y-4">
+            <div>
+              <h3 className="font-bold text-slate-900 text-lg">Новое мероприятие</h3>
+              <p className="text-xs text-indigo-600 font-medium mt-0.5">
+                Выбрано: {selectedDay?.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })} в {selectedHour}:00
+              </p>
+            </div>
+
+            <form onSubmit={handleCreateEvent} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Название встречи</label>
+                <input 
+                  type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Синхронизация по бэкенду"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" 
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Описание / Повестка</label>
+                <textarea 
+                  value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Обсуждаем структуру БД и CardDAV..." rows={2}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" 
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Пригласить коллег (Email через запятую)</label>
+                <input 
+                  type="text" value={participantsInput} onChange={(e) => setParticipantsInput(e.target.value)} placeholder="colleague@example.com, boss@example.com"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" 
+                />
+                <p className="text-[10px] text-slate-400 mt-1">Система автоматически проверит, зарегистрированы ли они, или отправит приглашение.</p>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button 
+                  type="button" onClick={() => setIsModalOpen(false)}
+                  className="w-1/2 border border-slate-300 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-50 cursor-pointer"
+                >
+                  Отмена
+                </button>
+                <button 
+                  type="submit"
+                  className="w-1/2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-medium cursor-pointer transition-colors"
+                >
+                  Запланировать
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
     </div>
   );
