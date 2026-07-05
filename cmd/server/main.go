@@ -33,14 +33,16 @@ func main() {
 	}
 
 	userRepo := repository.NewUserRepository(dbPool)
-	// contactRepo := repository.NewContactRepository(dbPool)
+	contactRepo := repository.NewContactRepository(dbPool)
 	addressBookRepo := repository.NewAddressBookRepository(dbPool)
 
-	// vCardSvc := service.NewVCardService()
+	vCardSvc := service.NewVCardService()
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret)
-	// contactSvc := service.NewContactService(contactRepo, vCardSvc)
+	contactSvc := service.NewContactService(contactRepo, vCardSvc)
+
 	authHandler := handler.NewAuthHandler(authSvc)
 	addressBookHandler := handler.NewAddressBookHandler(addressBookRepo)
+	contactHandler := handler.NewContactHandler(contactSvc, contactRepo)
 
 	r := chi.NewRouter()
 
@@ -64,6 +66,9 @@ func main() {
 
 		subRouter.Post("/api/address-books", addressBookHandler.Create)
 		subRouter.Get("/api/address-books", addressBookHandler.GetByUserID)
+
+		subRouter.Get("/api/address-books/{id}/contacts", contactHandler.GetByBookID)
+		subRouter.Post("/api/address-books/{id}/contacts/import", contactHandler.ImportVCard)
 
 	})
 

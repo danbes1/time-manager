@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link'
 import { API_URL } from './config';
 
 interface AddressBook {
@@ -157,9 +158,12 @@ export default function DashboardPage() {
                   
                   <div className="border-t border-slate-100 mt-4 pt-3 flex items-center justify-between text-xs text-slate-400">
                     <span className="truncate max-w-[150px]" title={book.sync_token}>Token: {book.sync_token.substring(0, 12)}...</span>
-                    <button className="text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">
-                      Открыть ➔
-                    </button>
+                    <Link 
+  href={`/address-books/${book.id}`}
+  className="text-indigo-600 hover:text-indigo-800 font-semibold text-xs transition-colors cursor-pointer"
+>
+  Открыть ➔
+</Link>
                   </div>
                 </div>
               ))}
