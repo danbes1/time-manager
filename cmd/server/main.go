@@ -35,15 +35,18 @@ func main() {
 	userRepo := repository.NewUserRepository(dbPool)
 	contactRepo := repository.NewContactRepository(dbPool)
 	addressBookRepo := repository.NewAddressBookRepository(dbPool)
+	eventRepo := repository.NewEventRepository(dbPool)
 
 	vCardSvc := service.NewVCardService()
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret)
 	contactSvc := service.NewContactService(contactRepo, vCardSvc)
+	eventSvc := service.NewEventService(eventRepo)
 
 	authHandler := handler.NewAuthHandler(authSvc)
 	addressBookHandler := handler.NewAddressBookHandler(addressBookRepo)
 	contactHandler := handler.NewContactHandler(contactSvc, contactRepo)
 	carddavHandler := handler.NewCardDAVHandler(userRepo, addressBookRepo, contactRepo, vCardSvc)
+	eventHandler := handler.NewEventHandler(eventSvc)
 
 	chi.RegisterMethod("PROPFIND")
 	chi.RegisterMethod("REPORT")
@@ -81,6 +84,8 @@ func main() {
 		subRouter.Get("/api/address-books/{id}/contacts", contactHandler.GetByBookID)
 		subRouter.Post("/api/address-books/{id}/contacts/import", contactHandler.ImportVCard)
 
+		subRouter.Post("/api/events", eventHandler.Create)
+		subRouter.Get("/api/events", eventHandler.GetUserSchedule)
 	})
 
 	log.Printf("Сервер запущен на порту %s...", cfg.Port)
