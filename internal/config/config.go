@@ -15,7 +15,8 @@ type Config struct {
 
 func LoadConfig() *Config {
 	if err := godotenv.Load(); err != nil {
-		log.Fatal(".env не найден")
+		// log.Fatal(".env не найден")
+		log.Println(".env не найден")
 	}
 
 	return &Config{
