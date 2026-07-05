@@ -48,7 +48,7 @@ func main() {
 	r.Use(middleware.Recoverer)
 
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:3000"},
+		AllowedOrigins:   []string{"http://localhost:3090"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
 		ExposedHeaders:   []string{"Link"},
@@ -63,13 +63,13 @@ func main() {
 		subRouter.Use(handler.AuthMiddleware(cfg.JWTSecret))
 
 		subRouter.Post("/api/address-books", addressBookHandler.Create)
-		subRouter.Get("/api/address-book", addressBookHandler.GetByUserID)
+		subRouter.Get("/api/address-books", addressBookHandler.GetByUserID)
 
 	})
 
 	log.Printf("Сервер запущен на порту %s...", cfg.Port)
 
-	if err := http.ListenAndServe(cfg.Port, nil); err != nil {
+	if err := http.ListenAndServe(cfg.Port, r); err != nil {
 		log.Fatalf("Ошибка при запуске спервера: %v", err)
 	}
 }
