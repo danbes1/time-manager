@@ -31,6 +31,22 @@ services:
       tm_postgres:
         condition: service_healthy
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: timemanager_frontend
+    ports:
+      - "3090:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - tm-network
+
+networks:
+  tm-network:
+    driver: bridge
 
 volumes:
   pgdata:
