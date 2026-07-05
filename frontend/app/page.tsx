@@ -87,15 +87,23 @@ export default function DashboardPage() {
           <h1 className="text-xl font-bold text-indigo-600 flex items-center gap-2">
             <span>📅</span> Тайм-Менеджер
           </h1>
-          <button 
-            onClick={() => {
-              document.cookie = "jwt_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 %GMT;";
-              window.location.href = '/login';
-            }}
-            className="text-sm font-medium text-red-500 hover:text-red-600 cursor-pointer"
-          >
-            Выйти
-          </button>
+          <div className="flex items-center gap-4">
+            <Link 
+              href="/calendar" 
+              className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-4 py-2 rounded-xl transition-all cursor-pointer"
+            >
+              📅 Календарь
+            </Link>
+            <button 
+              onClick={() => {
+                document.cookie = "jwt_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;";
+                window.location.href = '/login';
+              }}
+              className="text-sm font-medium text-red-500 hover:text-red-600 cursor-pointer"
+            >
+              Выйти
+            </button>
+          </div>
         </div>
       </header>
 
