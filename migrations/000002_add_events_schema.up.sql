@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS event_participants (
     status VARCHAR(20) DEFAULT 'PENDING',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 
-    CONSTRAINT unique_event_participant UNIQIE (event_id, email)
+    CONSTRAINT unique_event_participant UNIQUE (event_id, email)
 );
 
 CREATE INDEX IF NOT EXISTS idx_participants_event ON event_participants(event_id);
