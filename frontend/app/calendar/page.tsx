@@ -7,6 +7,7 @@ import { API_URL } from '../config';
 interface Event {
   id: number;
   title: string;
+  description?: string;
   start_time: string;
   end_time: string;
 }
@@ -20,18 +21,35 @@ export default function CalendarPage() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isNavigatingRef = useRef(false);
 
+  const fetchEvents = async () => {
+    try {
+      const response = await fetch(`${API_URL}/events`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+
+      if (response.status === 401) {
+        window.location.href = '/login';
+        return;
+      }
+
+      if (!response.ok) throw new Error('Не удалось загрузить календарь');
+      const data = await response.json();
+      setEvents(data || []);
+    } catch (err: any) {
+      console.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     const savedView = localStorage.getItem('calendar_view');
     if (savedView === 'day' || savedView === 'week' || savedView === 'month') {
       setView(savedView);
     }
-    setLoading(false);
-  }, []);
-
-  const handleViewChange = (newView: 'day' | 'week' | 'month') => {
-    setView(newView);
-    localStorage.setItem('calendar_view', newView);
-  };
+    fetchEvents();
+  }, [currentDate, view]);
 
   const getDaysOfWeek = (date: Date) => {
     const currentDay = date.getDay();
@@ -61,56 +79,41 @@ export default function CalendarPage() {
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     if (view !== 'day' || isNavigatingRef.current) return;
-
     const target = e.currentTarget;
     const { scrollTop, clientHeight, scrollHeight } = target;
 
-    if (scrollTop + clientHeight >= scrollHeight - 2) {
+    if (scrollTop + clientHeight >= scrollHeight - 5) {
       isNavigatingRef.current = true;
-      
       const nextDate = new Date(currentDate);
       nextDate.setDate(currentDate.getDate() + 1);
       setCurrentDate(nextDate);
-
-      setTimeout(() => {
-        if (target) target.scrollTop = 2;
-        isNavigatingRef.current = false;
-      }, 100);
-    }
-
-    if (scrollTop <= 2) {
+      setTimeout(() => { target.scrollTop = 5; isNavigatingRef.current = false; }, 150);
+    } else if (scrollTop <= 1) {
       isNavigatingRef.current = true;
-
       const prevDate = new Date(currentDate);
       prevDate.setDate(currentDate.getDate() - 1);
       setCurrentDate(prevDate);
-
-      setTimeout(() => {
-        if (target) target.scrollTop = scrollHeight - clientHeight - 2;
-        isNavigatingRef.current = false;
-      }, 100);
+      setTimeout(() => { target.scrollTop = scrollHeight - clientHeight - 5; isNavigatingRef.current = false; }, 150);
     }
   };
 
-  const getPrevDateLabel = () => {
-    const d = new Date(currentDate);
-    d.setDate(currentDate.getDate() - offsetDays);
-    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  const getEventsForCell = (day: Date, hour: int) => {
+    return events.filter(event => {
+      const eventStart = new Date(event.start_time);
+      
+      const isSameDay = eventStart.getFullYear() === day.getFullYear() &&
+                        eventStart.getMonth() === day.getMonth() &&
+                        eventStart.getDate() === day.getDate();
+                        
+      const isSameHour = eventStart.getHours() === hour;
+      
+      return isSameDay && isSameHour;
+    });
   };
 
-  const getNextDateLabel = () => {
-    const d = new Date(currentDate);
-    d.setDate(currentDate.getDate() + offsetDays);
-    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-  };
-
-  const formatDateLabel = (date: Date) => {
-    if (view === 'day') {
-      return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-    }
-    return date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
-  };
-
+  const getPrevDateLabel = () => { const d = new Date(currentDate); d.setDate(currentDate.getDate() - offsetDays); return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }); };
+  const getNextDateLabel = () => { const d = new Date(currentDate); d.setDate(currentDate.getDate() + offsetDays); return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }); };
+  const formatDateLabel = (date: Date) => { if (view === 'day') return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }); return date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }); };
   const displayedDays = view === 'day' ? [currentDate] : daysOfWeek;
 
   if (loading) {
@@ -176,28 +179,43 @@ export default function CalendarPage() {
                 className="flex-1 overflow-y-auto divide-y divide-slate-200 scroll-smooth"
               >
                 {hours.map((hour) => (
-                  <div 
-                    key={hour} 
-                    className="grid h-20 group flex-shrink-0" 
-                    style={{ gridTemplateColumns: `100px repeat(${displayedDays.length}, minmax(0, 1fr))` }}
-                  >
+                  <div key={hour} className="grid h-20 group flex-shrink-0" style={{ gridTemplateColumns: `100px repeat(${displayedDays.length}, minmax(0, 1fr))` }}>
+                    
                     <div className="p-2 text-right border-r border-slate-200 bg-slate-50/30 pr-4 text-xs font-bold text-slate-400 select-none flex justify-end items-start pt-3 h-full font-mono">
                       {hour < 10 ? `0${hour}` : hour}:00
                     </div>
 
-                    {displayedDays.map((_, dayIdx) => (
-                      <div 
-                        key={dayIdx} 
-                        className="border-r border-slate-200 last:border-0 p-1 relative bg-white group-hover:bg-slate-50/10 transition-colors h-full"
-                      >
-                        <button className="absolute inset-0 w-full h-full opacity-0 group-hover:opacity-100 flex items-center justify-center text-slate-300 hover:text-indigo-600 hover:bg-indigo-50/30 text-lg font-light transition-all cursor-pointer z-10">
-                          +
-                        </button>
-                      </div>
-                    ))}
+                    {displayedDays.map((day, dayIdx) => {
+                      const cellEvents = getEventsForCell(day, hour);
+                      
+                      return (
+                        <div key={dayIdx} className="border-r border-slate-200 last:border-0 p-1 relative bg-white group-hover:bg-slate-50/10 transition-colors h-full overflow-visible">
+                          
+                          {cellEvents.length === 0 && (
+                            <button className="absolute inset-0 w-full h-full opacity-0 group-hover:opacity-100 flex items-center justify-center text-slate-300 hover:text-indigo-600 hover:bg-indigo-50/30 text-lg font-light transition-all cursor-pointer z-10">+</button>
+                          )}
+
+                          {cellEvents.map((event) => (
+                            <div 
+                              key={event.id}
+                              className="absolute inset-x-1 top-1 bottom-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl p-2 shadow-xs transition-colors overflow-hidden z-20 cursor-pointer"
+                              title={event.description}
+                            >
+                              <p className="text-xs font-bold leading-tight truncate">{event.title}</p>
+                              {event.description && (
+                                <p className="text-[10px] text-indigo-100 truncate mt-0.5">{event.description}</p>
+                              )}
+                            </div>
+                          ))}
+
+                        </div>
+                      );
+                    })}
+
                   </div>
                 ))}
               </div>
+
             </div>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/30">
