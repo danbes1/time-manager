@@ -43,6 +43,12 @@ func main() {
 	authHandler := handler.NewAuthHandler(authSvc)
 	addressBookHandler := handler.NewAddressBookHandler(addressBookRepo)
 	contactHandler := handler.NewContactHandler(contactSvc, contactRepo)
+	carddavHandler := handler.NewCardDAVHandler(userRepo, addressBookRepo, contactRepo, vCardSvc)
+
+	chi.RegisterMethod("PROPFIND")
+	chi.RegisterMethod("REPORT")
+	chi.RegisterMethod("PROPPATCH")
+	chi.RegisterMethod("MKCOL")
 
 	r := chi.NewRouter()
 
@@ -51,12 +57,17 @@ func main() {
 
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"http://localhost:3090"},
-		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PROPFIND", "REPORT", "PROPPATCH"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
 		ExposedHeaders:   []string{"Link"},
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))
+
+	r.Route("/carddav", func(cardRouter chi.Router) {
+		cardRouter.MethodFunc("PROPFIND", "/address-books/{id}", carddavHandler.ServeAddressBookProp)
+		cardRouter.Get("/address-books/{id}/{uid}.vcf}", carddavHandler.ServeContactVCard)
+	})
 
 	r.Post("/api/auth/register", authHandler.Register)
 	r.Post("/api/auth/login", authHandler.Login)
