@@ -13,6 +13,7 @@ type EventRepositoryInterface interface {
 	HasConflict(ctx context.Context, userID int, startTime, endTime time.Time) (bool, error)
 	Create(ctx context.Context, event *models.Event, participantEmails []string) (int, error)
 	GetByUserID(ctx context.Context, userID int) ([]models.Event, error)
+	GetUpcomingEvents(ctx context.Context, from, to time.Time) ([]models.Event, error)
 }
 
 type EventRepository struct {
@@ -104,5 +105,30 @@ func (r *EventRepository) GetByUserID(ctx context.Context, userID int) ([]models
 		}
 		events = append(events, e)
 	}
+	return events, nil
+}
+
+func (r *EventRepository) GetUpcomingEvents(ctx context.Context, from, to time.Time) ([]models.Event, error) {
+	query := `
+		SELECT id, creator_id, title, start_time, end_time, created_at
+		FROM events
+		WHERE start_time >= $1 AND start_time <= $2
+	`
+	rows, err := r.db.Query(ctx, query, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var events []models.Event
+	for rows.Next() {
+		var e models.Event
+		err := rows.Scan(&e.ID, &e.CreatorID, &e.Title, &e.StartTime, &e.EndTime, &e.CreatedAt)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, e)
+	}
+
 	return events, nil
 }

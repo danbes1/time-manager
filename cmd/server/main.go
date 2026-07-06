@@ -37,6 +37,8 @@ func main() {
 	addressBookRepo := repository.NewAddressBookRepository(dbPool)
 	eventRepo := repository.NewEventRepository(dbPool)
 
+	notificationScheduler := service.NewNotificationSheduler(eventRepo)
+
 	vCardSvc := service.NewVCardService()
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret)
 	contactSvc := service.NewContactService(contactRepo, vCardSvc)
@@ -89,6 +91,8 @@ func main() {
 	})
 
 	log.Printf("Сервер запущен на порту %s...", cfg.Port)
+
+	go notificationScheduler.Start(context.Background())
 
 	if err := http.ListenAndServe(cfg.Port, r); err != nil {
 		log.Fatalf("Ошибка при запуске спервера: %v", err)
