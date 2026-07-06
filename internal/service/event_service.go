@@ -20,13 +20,9 @@ func (s *EventService) CreateEvent(ctx context.Context, creatorID int, dto model
 	if dto.EndTime.Before(dto.StartTime) || dto.EndTime.Equal(dto.StartTime) {
 		return nil, errors.New("время окончания мероприятия должно быть строго позже времени начала")
 	}
-	hasConflict, err := s.eventRepo.HasConflict(ctx, creatorID, dto.StartTime, dto.EndTime)
-	if err != nil {
-		return nil, err
-	}
-
+	hasConflict, _ := s.eventRepo.HasConflict(ctx, creatorID, dto.StartTime, dto.EndTime)
 	if hasConflict {
-		return nil, errors.New("Конфликт в расписании: у вас уже запланировано другое мероприятие на это время")
+		fmt.Printf("[INFO] У пользователя %d обнаружено пересечение встреч на промежутке %s - %s\n", creatorID, dto.StartTime.Format("15:04"), dto.EndTime.Format("15:04"))
 	}
 
 	event := &models.Event{
@@ -37,7 +33,7 @@ func (s *EventService) CreateEvent(ctx context.Context, creatorID int, dto model
 		EndTime:     dto.EndTime,
 	}
 
-	_, err = s.eventRepo.Create(ctx, event, dto.ParticipantEmails)
+	_, err := s.eventRepo.Create(ctx, event, dto.ParticipantEmails)
 	if err != nil {
 		return nil, fmt.Errorf("failed to save event: %w", err)
 	}

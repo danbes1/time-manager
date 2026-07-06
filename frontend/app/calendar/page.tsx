@@ -18,65 +18,17 @@ export default function CalendarPage() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'day' | 'week' | 'month'>('week');
   
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const isNavigatingRef = useRef(false);
-
+  // Состояния для модального окна
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [startTimeInput, setStartTimeInput] = useState('12:00'); // Прямой ввод времени
+  const [endTimeInput, setEndTimeInput] = useState('13:00');     // Прямой ввод времени
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
-  const [selectedHour, setSelectedHour] = useState<number | null>(null);
   const [participantsInput, setParticipantsInput] = useState('');
 
-
-
-  const openCreateModal = (day: Date, hour: number) => {
-    setSelectedDay(day);
-    setSelectedHour(hour);
-    setIsModalOpen(true);
-  };
-
-  const handleCreateEvent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || !selectedDay || selectedHour === null) return;
-
-    const startTime = new Date(selectedDay);
-    startTime.setHours(selectedHour, 0, 0, 0);
-
-    const endTime = new Date(startTime);
-    endTime.setHours(selectedHour + 1, 0, 0, 0);
-
-    const participantsArray = participantsInput
-      .split(',')
-      .map(email => email.trim())
-      .filter(email => email !== '');
-
-    try {
-      const response = await fetch(`${API_URL}/events`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          description,
-          start_time: startTime.toISOString(),
-          end_time: endTime.toISOString(),
-          participants: participantsArray
-        }),
-        credentials: 'include',
-      });
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Ошибка при создании события');
-
-      setIsModalOpen(false);
-      setTitle('');
-      setDescription('');
-      setParticipantsInput('');
-      fetchEvents();
-    } catch (err: any) {
-      alert(err.message);
-    }
-  };
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const isNavigatingRef = useRef(false);
 
   const fetchEvents = async () => {
     try {
@@ -84,12 +36,10 @@ export default function CalendarPage() {
         method: 'GET',
         credentials: 'include',
       });
-
       if (response.status === 401) {
         window.location.href = '/login';
         return;
       }
-
       if (!response.ok) throw new Error('Не удалось загрузить календарь');
       const data = await response.json();
       setEvents(data || []);
@@ -154,18 +104,77 @@ export default function CalendarPage() {
     }
   };
 
-  const getEventsForCell = (day: Date, hour: int) => {
+  // 🌟 УМНЫЙ ПОИСК: Проверяет, пересекает ли событие данный час дня
+  const getEventsForCell = (day: Date, hour: number) => {
     return events.filter(event => {
       const eventStart = new Date(event.start_time);
+      const eventEnd = new Date(event.end_time);
       
       const isSameDay = eventStart.getFullYear() === day.getFullYear() &&
                         eventStart.getMonth() === day.getMonth() &&
                         eventStart.getDate() === day.getDate();
-                        
-      const isSameHour = eventStart.getHours() === hour;
-      
-      return isSameDay && isSameHour;
+
+      if (!isSameDay) return false;
+
+      // Событие активно в этот час, если час находится между стартом и концом встречи
+      return hour >= eventStart.getHours() && hour < eventEnd.getHours();
     });
+  };
+
+  // Открытие окна по клику на ВСЮ ячейку
+  const openCreateModal = (day: Date, hour: number) => {
+    setSelectedDay(day);
+    const hourStr = hour < 10 ? `0${hour}:00` : `${hour}:00`;
+    const nextHourStr = (hour + 1) < 10 ? `0${hour + 1}:00` : `${hour + 1}:00`;
+    
+    setStartTimeInput(hourStr);
+    setEndTimeInput(nextHourStr);
+    setIsModalOpen(true);
+  };
+
+  const handleCreateEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !selectedDay) return;
+
+    const [startH, startM] = startTimeInput.split(':').map(Number);
+    const [endH, endM] = endTimeInput.split(':').map(Number);
+
+    const startTime = new Date(selectedDay);
+    startTime.setHours(startH, startM, 0, 0);
+
+    const endTime = new Date(selectedDay);
+    endTime.setHours(endH, endM, 0, 0);
+
+    const participantsArray = participantsInput
+      .split(',')
+      .map(email => email.trim())
+      .filter(email => email !== '');
+
+    try {
+      const response = await fetch(`${API_URL}/events`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          description,
+          start_time: startTime.toISOString(),
+          end_time: endTime.toISOString(),
+          participants: participantsArray
+        }),
+        credentials: 'include',
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Ошибка при создании события');
+
+      setIsModalOpen(false);
+      setTitle('');
+      setDescription('');
+      setParticipantsInput('');
+      fetchEvents();
+    } catch (err: any) {
+      alert(err.message);
+    }
   };
 
   const getPrevDateLabel = () => { const d = new Date(currentDate); d.setDate(currentDate.getDate() - offsetDays); return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }); };
@@ -188,11 +197,11 @@ export default function CalendarPage() {
         <>
           <button onClick={() => navigateTime('prev')} className="fixed left-2 top-1/2 -translate-y-1/2 z-50 bg-white hover:bg-slate-50 text-slate-700 w-14 h-14 rounded-full border border-slate-200 shadow-lg flex flex-col items-center justify-center cursor-pointer transition-all hover:scale-105 group select-none hidden lg:flex">
             <span className="text-sm font-bold leading-none">◀</span>
-            <span className="text-[10px] text-slate-400 font-medium mt-1 transition-opacity whitespace-nowrap">{getPrevDateLabel()}</span>
+            <span className="text-[10px] text-slate-400 font-medium mt-1 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">{getPrevDateLabel()}</span>
           </button>
           <button onClick={() => navigateTime('next')} className="fixed right-2 top-1/2 -translate-y-1/2 z-50 bg-white hover:bg-slate-50 text-slate-700 w-14 h-14 rounded-full border border-slate-200 shadow-lg flex flex-col items-center justify-center cursor-pointer transition-all hover:scale-105 group select-none hidden lg:flex">
             <span className="text-sm font-bold leading-none">▶</span>
-            <span className="text-[10px] text-slate-400 font-medium mt-1 transition-opacity whitespace-nowrap">{getNextDateLabel()}</span>
+            <span className="text-[10px] text-slate-400 font-medium mt-1 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">{getNextDateLabel()}</span>
           </button>
         </>
       )}
@@ -218,6 +227,7 @@ export default function CalendarPage() {
           {view !== 'month' ? (
             <div className="flex flex-col h-full overflow-hidden min-w-[600px]">
               
+              {/* Шапка дней (Зафиксирована вверху) */}
               <div className="grid border-b border-slate-200 bg-slate-50/70 text-center flex-shrink-0" style={{ gridTemplateColumns: `100px repeat(${displayedDays.length}, minmax(0, 1fr))` }}>
                 <div className="p-4 border-r border-slate-200 bg-slate-100/30"></div>
                 {displayedDays.map((day, idx) => {
@@ -230,46 +240,45 @@ export default function CalendarPage() {
                   );
                 })}
               </div>
-              <div 
-                ref={scrollContainerRef}
-                onScroll={handleScroll}
-                className="flex-1 overflow-y-auto divide-y divide-slate-200 scroll-smooth"
-              >
+
+              {/* Почасовая сетка скролла (24 часа) */}
+              <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto divide-y divide-slate-200 scroll-smooth bg-slate-50/20">
                 {hours.map((hour) => (
-                  <div key={hour} className="grid h-20 group flex-shrink-0" style={{ gridTemplateColumns: `100px repeat(${displayedDays.length}, minmax(0, 1fr))` }}>
+                  <div key={hour} className="grid h-20 flex-shrink-0" style={{ gridTemplateColumns: `100px repeat(${displayedDays.length}, minmax(0, 1fr))` }}>
                     
+                    {/* Левая колонка: Время */}
                     <div className="p-2 text-right border-r border-slate-200 bg-slate-50/30 pr-4 text-xs font-bold text-slate-400 select-none flex justify-end items-start pt-3 h-full font-mono">
                       {hour < 10 ? `0${hour}` : hour}:00
                     </div>
 
+                    {/* Ячейки дней */}
                     {displayedDays.map((day, dayIdx) => {
                       const cellEvents = getEventsForCell(day, hour);
                       
                       return (
-                        <div key={dayIdx} className="border-r border-slate-200 last:border-0 p-1 relative bg-white group-hover:bg-slate-50/10 transition-colors h-full overflow-visible">
-                          
-                          {cellEvents.length === 0 && (
-                            <button 
-                              onClick={() => openCreateModal(day, hour)}
-                              className="absolute inset-0 w-full h-full opacity-0 group-hover:opacity-100 flex items-center justify-center text-slate-300 hover:text-indigo-600 hover:bg-indigo-50/30 text-lg font-light transition-all cursor-pointer z-10"
-                            >
-                              +
-                            </button>
-                          )}
-
-                          {cellEvents.map((event) => (
-                            <div 
-                              key={event.id}
-                              className="absolute inset-x-1 top-1 bottom-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl p-2 shadow-xs transition-colors overflow-hidden z-20 cursor-pointer"
-                              title={event.description}
-                            >
-                              <p className="text-xs font-bold leading-tight truncate">{event.title}</p>
-                              {event.description && (
-                                <p className="text-[10px] text-indigo-100 truncate mt-0.5">{event.description}</p>
-                              )}
-                            </div>
-                          ))}
-
+                        <div 
+                          key={dayIdx} 
+                          onClick={() => openCreateModal(day, hour)}
+                          className="border-r border-slate-200 last:border-0 p-0.5 relative bg-white hover:bg-slate-50/70 transition-colors h-full cursor-pointer overflow-visible select-none"
+                        >
+                          {/* УМНЫЙ РЕНДЕРИНГ В СТИЛЕ GOOGLE (Параллельные карточки встают рядышком) */}
+                          <div className="absolute inset-1 flex gap-1 h-[calc(100%-8px)] pointer-events-auto">
+                            {cellEvents.map((event) => (
+                              <div 
+                                key={event.id}
+                                onClick={(e) => { 
+                                  e.stopPropagation(); 
+                                  alert(`Событие: ${event.title}\nОписание: ${event.description || 'нет'}`); 
+                                }}
+                                className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl p-2 shadow-xs transition-all overflow-hidden z-20"
+                              >
+                                <p className="text-xs font-bold leading-tight truncate">{event.title}</p>
+                                <p className="text-[9px] text-indigo-200 font-mono mt-0.5">
+                                  {new Date(event.start_time).toLocaleTimeString('ru-RU', {hour: '2-digit', minute:'2-digit'})}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       );
                     })}
@@ -280,64 +289,59 @@ export default function CalendarPage() {
 
             </div>
           ) : (
+            // РЕЖИМ 3: ЗАГЛУШКА МЕСЯЦА
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/30">
               <span className="text-5xl">📅</span>
               <h3 className="text-lg font-bold text-slate-800 mt-4">Календарная сетка месяца</h3>
-              <p className="text-sm text-slate-500 max-w-sm mt-1">Отображение всех 30 дней в виде блоков... будет позже</p>
+              <p className="text-sm text-slate-500 max-w-sm mt-1">Отображение всех 30 дней в виде блоков. На этапе интеграции с API выведем сюда полную месячную матрицу!</p>
             </div>
           )}
 
         </div>
       </main>
+
+      {/* 🌟 МОДАЛЬНОЕ ОКНО СОЗДАНИЯ МЕРОПРИЯТИЯ */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
           <div className="bg-white w-full max-w-md p-6 rounded-3xl border border-slate-200 shadow-xl space-y-4">
             <div>
               <h3 className="font-bold text-slate-900 text-lg">Новое мероприятие</h3>
               <p className="text-xs text-indigo-600 font-medium mt-0.5">
-                Выбрано: {selectedDay?.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })} в {selectedHour}:00
+                Дата: {selectedDay?.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
               </p>
             </div>
 
             <form onSubmit={handleCreateEvent} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Название встречи</label>
-                <input 
-                  type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Синхронизация по бэкенду"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" 
-                />
+                <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Синхронизация по бэкенду" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
+              </div>
+
+              {/* Удобный и точный ввод времени начала и окончания по стандарту Google */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Начало</label>
+                  <input type="time" required value={startTimeInput} onChange={(e) => setStartTimeInput(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-indigo-500 font-mono" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Окончание</label>
+                  <input type="time" required value={endTimeInput} onChange={(e) => setEndTimeInput(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-indigo-500 font-mono" />
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Описание / Повестка</label>
-                <textarea 
-                  value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Обсуждаем структуру БД и CardDAV..." rows={2}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" 
-                />
+                <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Обсуждаем структуру БД и CardDAV..." rows={2} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Пригласить коллег (Email через запятую)</label>
-                <input 
-                  type="text" value={participantsInput} onChange={(e) => setParticipantsInput(e.target.value)} placeholder="colleague@example.com, boss@example.com"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" 
-                />
-                <p className="text-[10px] text-slate-400 mt-1">Система автоматически проверит, зарегистрированы ли они, или отправит приглашение.</p>
+                <input type="text" value={participantsInput} onChange={(e) => setParticipantsInput(e.target.value)} placeholder="colleague@example.com, manager@example.com" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
               </div>
 
               <div className="flex gap-2 pt-2">
-                <button 
-                  type="button" onClick={() => setIsModalOpen(false)}
-                  className="w-1/2 border border-slate-300 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-50 cursor-pointer"
-                >
-                  Отмена
-                </button>
-                <button 
-                  type="submit"
-                  className="w-1/2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-medium cursor-pointer transition-colors"
-                >
-                  Запланировать
-                </button>
+                <button type="button" onClick={() => setIsModalOpen(false)} className="w-1/2 border border-slate-300 py-2.5 rounded-xl text-sm font-medium hover:bg-slate-50 cursor-pointer">Отмена</button>
+                <button type="submit" className="w-1/2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-sm font-medium cursor-pointer transition-colors">Запланировать</button>
               </div>
             </form>
           </div>
