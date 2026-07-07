@@ -114,6 +114,9 @@ func main() {
 	stopChan := make(chan os.Signal, 1)
 	signal.Notify(stopChan, os.Interrupt, syscall.SIGTERM)
 
+	sig := <-stopChan
+	log.Printf("Пу пу пуууу.... Получен системный сигнал [%v]. Запущена процедура плавного отключения...", sig)
+
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
 

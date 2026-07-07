@@ -37,7 +37,7 @@ func (s *NotificationScheduler) RecovererFutureEvents() {
 	for _, event := range events {
 		s.scheduleNotification(event)
 	}
-	log.Printf("[Recovery] стартуем восстановление таймеров...\n")
+	log.Printf("[Recovery] закончили восстановление таймеров...\n")
 }
 
 func (s *NotificationScheduler) Start(ctx context.Context) {
