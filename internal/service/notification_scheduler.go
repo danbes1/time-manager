@@ -4,15 +4,18 @@ import (
 	"context"
 	"log"
 	"time"
+	"time-manager/internal/models"
 	"time-manager/internal/repository"
 )
 
 type NotificationScheduler struct {
-	eventRepo repository.EventRepositoryInterface
+	NotifyChan chan models.Event
 }
 
 func NewNotificationSheduler(er repository.EventRepositoryInterface) *NotificationScheduler {
-	return &NotificationScheduler{eventRepo: er}
+	return &NotificationScheduler{
+		NotifyChan: make(chan models.Event, 100),
+	}
 }
 
 func (s *NotificationScheduler) Start(ctx context.Context) {
@@ -26,28 +29,30 @@ func (s *NotificationScheduler) Start(ctx context.Context) {
 		case <-ctx.Done():
 			log.Printf("Планировщик остановлен...")
 			return
-		case <-ticker.C:
-			s.checkAndNotify()
+		case event := <-s.NotifyChan:
+			s.scheduleNotification(event)
 		}
 	}
 }
 
-func (s *NotificationScheduler) checkAndNotify() {
+func (s *NotificationScheduler) scheduleNotification(event models.Event) {
 	now := time.Now().UTC()
-	targetTimeFrom := now.Add(14 * time.Minute)
-	targetTimeTo := now.Add(15 * time.Minute)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	notificationTime := event.StartTime.Add(-15 * time.Minute)
+	duration := notificationTime.Sub(now)
 
-	events, err := s.eventRepo.GetUpcomingEvents(ctx, targetTimeFrom, targetTimeTo)
-	if err != nil {
-		log.Printf("Ошибка в планировщике при чтении бд: %w", err)
+	if duration <= 0 {
+		go s.sendNotification(event)
 		return
 	}
 
-	for _, event := range events {
-		log.Printf("[NOTIFICATION] Напоминание: Встреча \"%s\"(ID: %d) начнётся через 15 минут(в %s UTC)!\n", event.Title, event.ID, event.StartTime.Format("12:34"))
-	}
+	time.AfterFunc(duration, func() {
+		s.sendNotification(event)
+	})
+	log.Printf("Запланировано напоминание для встречи «%s» через %v\n", event.Title, duration.Truncate(time.Second))
 
+}
+
+func (s *NotificationScheduler) sendNotification(event models.Event) {
+	log.Printf("[NOTIFICATION] Напоминание: Встреча \"%s\"(ID: %d) начнётся через 15 минут(в %s UTC)!\n", event.Title, event.ID, event.StartTime.Format("12:34"))
 }
