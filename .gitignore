@@ -1,9 +1,12 @@
 .env
 .vscode/
 
-# Бинарники Go
+.next/
+node_modules/
+
 *.exe
 *.exe~
 *.dll
 *.so
 *.dylib
+
