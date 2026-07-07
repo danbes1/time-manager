@@ -14,6 +14,7 @@ type EventRepositoryInterface interface {
 	Create(ctx context.Context, event *models.Event, participantEmails []string) (int, error)
 	GetByUserID(ctx context.Context, userID int) ([]models.Event, error)
 	GetUpcomingEvents(ctx context.Context, from, to time.Time) ([]models.Event, error)
+	GetAllFutureEvents(ctx context.Context, minStartTime time.Time) ([]models.Event, error)
 }
 
 type EventRepository struct {
@@ -130,5 +131,30 @@ func (r *EventRepository) GetUpcomingEvents(ctx context.Context, from, to time.T
 		events = append(events, e)
 	}
 
+	return events, nil
+}
+
+func (r *EventRepository) GetAllFutureEvents(ctx context.Context, minStartTime time.Time) ([]models.Event, error) {
+	query := `
+		SELECT id, creator_id, title, description, start_time, end_time, created_at
+		FROM events
+		WHERE start_time > $1
+		ORDER BY start_time ASC
+	`
+	rows, err := r.db.Query(ctx, query, minStartTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var events []models.Event
+	for rows.Next() {
+		var e models.Event
+		err := rows.Scan(&e.ID, &e.CreatorID, &e.Title, &e.Description, &e.StartTime, &e.EndTime, &e.CreatedAt)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, e)
+	}
 	return events, nil
 }

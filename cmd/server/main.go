@@ -4,6 +4,9 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 	"time-manager/internal/config"
 	"time-manager/internal/handler"
@@ -38,7 +41,12 @@ func main() {
 	eventRepo := repository.NewEventRepository(dbPool)
 
 	notificationScheduler := service.NewNotificationSheduler(eventRepo)
-	go notificationScheduler.Start(context.Background())
+
+	notificationScheduler.RecovererFutureEvents()
+
+	schedulerCtx, schedulerCancel := context.WithCancel(context.Background())
+
+	go notificationScheduler.Start(schedulerCtx)
 
 	vCardSvc := service.NewVCardService()
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret)
@@ -93,7 +101,27 @@ func main() {
 
 	log.Printf("Сервер запущен на порту %s...", cfg.Port)
 
-	if err := http.ListenAndServe(cfg.Port, r); err != nil {
-		log.Fatalf("Ошибка при запуске спервера: %v", err)
+	srv := &http.Server{
+		Addr:    cfg.Port,
+		Handler: r,
 	}
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Критическая ошибка сервера: %v", err)
+		}
+	}()
+
+	stopChan := make(chan os.Signal, 1)
+	signal.Notify(stopChan, os.Interrupt, syscall.SIGTERM)
+
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer shutdownCancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("Ошибка при принудительной остановке\n")
+	}
+
+	schedulerCancel()
+	log.Printf("Завершение работы... Пока.\n")
+
 }

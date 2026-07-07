@@ -9,13 +9,35 @@ import (
 )
 
 type NotificationScheduler struct {
+	eventRepo  repository.EventRepositoryInterface
 	NotifyChan chan models.Event
 }
 
 func NewNotificationSheduler(er repository.EventRepositoryInterface) *NotificationScheduler {
 	return &NotificationScheduler{
+		eventRepo:  er,
 		NotifyChan: make(chan models.Event, 100),
 	}
+}
+
+func (s *NotificationScheduler) RecovererFutureEvents() {
+	log.Printf("[Recovery] стартуем восстановление таймеров...\n")
+
+	minStartTime := time.Now().UTC().Add(15 * time.Minute)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	events, err := s.eventRepo.GetAllFutureEvents(ctx, minStartTime)
+	if err != nil {
+		log.Printf("[Recovery] Ошибка восстановления таймеров: %v\n", err)
+		return
+	}
+
+	for _, event := range events {
+		s.scheduleNotification(event)
+	}
+	log.Printf("[Recovery] стартуем восстановление таймеров...\n")
 }
 
 func (s *NotificationScheduler) Start(ctx context.Context) {
