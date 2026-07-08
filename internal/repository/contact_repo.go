@@ -12,6 +12,7 @@ type ContactRepositoryInterface interface {
 	Create(ctx context.Context, contact *models.Contact) (int, error)
 	GetByID(ctx context.Context, id int) (*models.Contact, error)
 	GetByBookID(ctx context.Context, bookID int) ([]models.Contact, error)
+	GetAllByUserID(ctx context.Context, userID int) ([]models.Contact, error)
 }
 
 type ContactRepository struct {
@@ -75,7 +76,7 @@ func (r *ContactRepository) GetByBookID(ctx context.Context, bookID int) ([]mode
 	if err != nil {
 		return nil, fmt.Errorf("failed to get contacts by book id: %w", err)
 	}
-	defer r.db.Close()
+	defer rows.Close()
 
 	var contacts []models.Contact
 
@@ -93,6 +94,36 @@ func (r *ContactRepository) GetByBookID(ctx context.Context, bookID int) ([]mode
 
 	if err = rows.Err(); err != nil {
 		return nil, fmt.Errorf("rows iteration error: %w", err)
+	}
+
+	return contacts, nil
+}
+
+func (r *ContactRepository) GetAllByUserID(ctx context.Context, userID int) ([]models.Contact, error) {
+	query := `
+		SELECT c.id, c.address_book_id, c.first_name, c.last_name, c.phone, c.email, c.company, c.uid, c.vcard_data, c.etag, c.updated_at, c.created_at
+		FROM contacts c
+		JOIN address_books ab ON c.address_book_id = ab.id
+		WHERE ab.user_id = $1
+		ORDER BY c.first_name, c.last_name
+	`
+	rows, err := r.db.Query(ctx, query, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query all user contacts: %w", err)
+	}
+	defer rows.Close()
+
+	var contacts []models.Contact
+
+	for rows.Next() {
+		var c models.Contact
+
+		err := rows.Scan(&c.ID, &c.AddressBookID, &c.FirstName, &c.LastName, &c.Phone, &c.Email, &c.Company, &c.UID, &c.VCardData, &c.ETag, &c.UpdatedAt, &c.CreatedAt)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan contact row: %w", err)
+		}
+
+		contacts = append(contacts, c)
 	}
 
 	return contacts, nil

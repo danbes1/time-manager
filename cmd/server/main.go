@@ -92,6 +92,8 @@ func main() {
 		subRouter.Post("/api/address-books", addressBookHandler.Create)
 		subRouter.Get("/api/address-books", addressBookHandler.GetByUserID)
 
+		subRouter.Get("/api/contacts", contactHandler.GetAllUserContacts)
+
 		subRouter.Get("/api/address-books/{id}/contacts", contactHandler.GetByBookID)
 		subRouter.Post("/api/address-books/{id}/contacts/import", contactHandler.ImportVCard)
 
@@ -125,6 +127,9 @@ func main() {
 	}
 
 	schedulerCancel()
+	// time.Sleep(1 * time.Second)
+	// dbPool.Close()
+
 	log.Printf("Завершение работы... Пока.\n")
 
 }
