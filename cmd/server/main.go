@@ -48,10 +48,11 @@ func main() {
 
 	go notificationScheduler.Start(schedulerCtx)
 
+	emailSvc := service.NewEmailService(*cfg)
 	vCardSvc := service.NewVCardService()
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret)
 	contactSvc := service.NewContactService(contactRepo, vCardSvc)
-	eventSvc := service.NewEventService(eventRepo, notificationScheduler)
+	eventSvc := service.NewEventService(eventRepo, notificationScheduler, emailSvc)
 
 	authHandler := handler.NewAuthHandler(authSvc)
 	addressBookHandler := handler.NewAddressBookHandler(addressBookRepo)

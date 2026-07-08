@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"strings"
 	"time-manager/internal/models"
 	"time-manager/internal/repository"
 )
@@ -13,10 +12,11 @@ import (
 type EventService struct {
 	eventRepo repository.EventRepositoryInterface
 	scheduler *NotificationScheduler
+	emailSvc  *EmailService
 }
 
-func NewEventService(er repository.EventRepositoryInterface, ns *NotificationScheduler) *EventService {
-	return &EventService{eventRepo: er, scheduler: ns}
+func NewEventService(er repository.EventRepositoryInterface, ns *NotificationScheduler, es *EmailService) *EventService {
+	return &EventService{eventRepo: er, scheduler: ns, emailSvc: es}
 }
 
 func (s *EventService) CreateEvent(ctx context.Context, creatorID int, dto models.CreateEventDTO) (*models.Event, error) {
@@ -51,5 +51,16 @@ func (s *EventService) sendInvitations(event *models.Event, emails []string) {
 	if len(emails) == 0 {
 		return
 	}
-	log.Printf("[EMAIL] отправка приглашалки на встречу \"%s\" для коллег: %v\n", event.Title, strings.Join(emails, ", "))
+	timeStr := event.StartTime.Local().Format("02.01.2006 в 15:04")
+
+	for _, email := range emails {
+		go func(to string) {
+			err := s.emailSvc.SendInvitation(to, event.Title, event.Description, timeStr)
+			if err != nil {
+				log.Printf("[SMTP] Ошибка отправки email-приглашения для %s: %v\n", to, err)
+			} else {
+				log.Printf("[SMTP] Письмо-приглашение успешно отправлено на почту %s\n", to)
+			}
+		}(email)
+	}
 }
