@@ -12,6 +12,7 @@ type AddressBookRepositoryInterface interface {
 	Create(ctx context.Context, book *models.AddressBook) (int, error)
 	GetByUserID(ctx context.Context, userID int) ([]models.AddressBook, error)
 	UpdateSyncToken(ctx context.Context, bookID int, newToken string) error
+	GetByID(ctx context.Context, bookID int) (*models.AddressBook, error)
 }
 
 type AddressBookRepository struct {
@@ -66,4 +67,14 @@ func (r *AddressBookRepository) UpdateSyncToken(ctx context.Context, bookID int,
 	query := `UPDATE address_books SET sync_token = $1 WHERE id = $2`
 	_, err := r.db.Exec(ctx, query, newToken, bookID)
 	return err
+}
+
+func (r *AddressBookRepository) GetByID(ctx context.Context, bookID int) (*models.AddressBook, error) {
+	query := `SELECT id, user_id, name, description, sync_token, created_at FROM address_books WHERE id = $1`
+	var b models.AddressBook
+	err := r.db.QueryRow(ctx, query, bookID).Scan(&b.ID, &b.UserID, &b.Name, &b.Description, &b.SyncToken, &b.CreatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get address book by id: %w", err)
+	}
+	return &b, nil
 }

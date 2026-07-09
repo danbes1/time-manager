@@ -15,6 +15,7 @@ type ContactRepositoryInterface interface {
 	GetAllByUserID(ctx context.Context, userID int) ([]models.Contact, error)
 	UpsertByUID(ctx context.Context, contact *models.Contact) error
 	DeleteByUID(ctx context.Context, uid string) error
+	GetByUID(ctx context.Context, uid string) (*models.Contact, error)
 }
 
 type ContactRepository struct {
@@ -162,4 +163,19 @@ func (r *ContactRepository) DeleteByUID(ctx context.Context, uid string) error {
 		return fmt.Errorf("failed to delete contact by uid: %w", err)
 	}
 	return nil
+}
+
+func (r *ContactRepository) GetByUID(ctx context.Context, uid string) (*models.Contact, error) {
+	query := `
+		SELECT id, address_book_id, first_name, last_name, phone, email, company, uid, vcard_data, etag, updated_at, created_at
+		FROM contacts WHERE uid = $1
+	`
+	var c models.Contact
+	err := r.db.QueryRow(ctx, query, uid).Scan(
+		&c.ID, &c.AddressBookID, &c.FirstName, &c.LastName, &c.Phone, &c.Email, &c.Company, &c.UID, &c.VCardData, &c.ETag, &c.UpdatedAt, &c.CreatedAt,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get contact by uid: %w", err)
+	}
+	return &c, nil
 }

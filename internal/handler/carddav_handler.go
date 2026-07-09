@@ -87,17 +87,23 @@ func (h *CardDAVHandler) ServeAddressBookProp(w http.ResponseWriter, r *http.Req
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.WriteHeader(http.StatusMultiStatus)
 
-	// bookIDStr := chi.URLParam(r, "id")
-	// bookID, _ := strconv.Atoi(bookIDStr)
+	bookIDStr := chi.URLParam(r, "id")
+	bookID, err := strconv.Atoi(bookIDStr)
+	if err != nil {
+		http.Error(w, "invalid book id", http.StatusBadRequest)
+		return
+	}
 
-	// ctx := r.Context()
-
-	// query := `SELECT id, name, sync_token FROM address_books WHERE id = $1`
+	book, err := h.addressBookRepo.GetByID(r.Context(), bookID)
 
 	var name, syncToken string
-
-	name = "Мои контакты CardDAV"
-	syncToken = "http://sabredav.org"
+	if err != nil {
+		name = "Моя адресная книга Go"
+		syncToken = "initial_sync_token_123"
+	} else {
+		name = book.Name
+		syncToken = book.SyncToken
+	}
 
 	resp := MultistatusXML{
 		XMLNSD: "DAV:",
@@ -110,7 +116,7 @@ func (h *CardDAVHandler) ServeAddressBookProp(w http.ResponseWriter, r *http.Req
 					Prop: PropXML{
 						Displayname: name,
 						Resourcetype: &ResourceTypeXML{
-							Collection:  &struct{}{}, // исправлена опечатка в Colection
+							Collection:  &struct{}{},
 							Addressbook: &struct{}{},
 						},
 						SyncToken: syncToken,
@@ -134,12 +140,17 @@ func (h *CardDAVHandler) ServeContactVCard(w http.ResponseWriter, r *http.Reques
 	contactUID := chi.URLParam(r, "uid")
 	contactUID = strings.TrimSuffix(contactUID, ".vcf")
 
+	contact, err := h.contactRepo.GetByUID(r.Context(), contactUID)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+
 	w.Header().Set("Content-Type", "text/vcard; charset=utf-8")
-	w.Header().Set("ETag", fmt.Sprintf(`"%s"`, contactUID))
+	w.Header().Set("ETag", fmt.Sprintf(`"%s"`, contact.ETag))
 	w.WriteHeader(http.StatusOK)
 
-	vcardFake := fmt.Sprintf("BEGIN:VCARD\nVERSION:3.0\nFN:Тест CardDAV\nTEL:+79998887766\nUID:%s\nEND:VCARD", contactUID)
-	w.Write([]byte(vcardFake))
+	w.Write([]byte(contact.VCardData))
 }
 
 func (h *CardDAVHandler) HandleAddressBookReport(w http.ResponseWriter, r *http.Request) {
