@@ -8,9 +8,13 @@ import (
 )
 
 type Config struct {
-	Port        string
-	DatabaseURL string
-	JWTSecret   string
+	Port         string
+	DatabaseURL  string
+	JWTSecret    string
+	SMTPHost     string
+	SMTPPort     string
+	SMTPUser     string
+	SMTPPassword string
 }
 
 func LoadConfig() *Config {
@@ -20,9 +24,13 @@ func LoadConfig() *Config {
 	}
 
 	return &Config{
-		Port:        getEnv("PORT", ":80"),
-		DatabaseURL: getEnv("DATABASE_URL", "postgres://user:password@localhost:5432/database?sslmode=disable"),
-		JWTSecret:   getEnv("JWT_SECRET", "poo... poo... poo..."),
+		Port:         getEnv("PORT", ":80"),
+		DatabaseURL:  getEnv("DATABASE_URL", "postgres://user:password@localhost:5432/database?sslmode=disable"),
+		JWTSecret:    getEnv("JWT_SECRET", "poo... poo... poo..."),
+		SMTPHost:     getEnv("SMTP_HOST", ""),
+		SMTPPort:     getEnv("SMTP_PORT", "587"),
+		SMTPUser:     getEnv("SMTP_USER", ""),
+		SMTPPassword: getEnv("SMTP_PASSWORD", ""),
 	}
 }
 
