@@ -13,6 +13,8 @@ type ContactRepositoryInterface interface {
 	GetByID(ctx context.Context, id int) (*models.Contact, error)
 	GetByBookID(ctx context.Context, bookID int) ([]models.Contact, error)
 	GetAllByUserID(ctx context.Context, userID int) ([]models.Contact, error)
+	UpsertByUID(ctx context.Context, contact *models.Contact) error
+	DeleteByUID(ctx context.Context, uid string) error
 }
 
 type ContactRepository struct {
@@ -127,4 +129,37 @@ func (r *ContactRepository) GetAllByUserID(ctx context.Context, userID int) ([]m
 	}
 
 	return contacts, nil
+}
+
+func (r *ContactRepository) UpsertByUID(ctx context.Context, c *models.Contact) error {
+	query := `
+		INSERT INTO contacts (
+			address_book_id, first_name, last_name, phone, email, company, uid, vcard_data, etag, updated_at, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		ON CONFLICT (uid) DO UPDATE SET
+			first_name = EXCLUDED.first_name,
+			last_name = EXCLUDED.last_name,
+			phone = EXCLUDED.phone,
+			email = EXCLUDED.email,
+			company = EXCLUDED.company,
+			vcard_data = EXCLUDED.vcard_data,
+			etag = EXCLUDED.etag,
+			updated_at = EXCLUDED.updated_at
+	`
+	_, err := r.db.Exec(ctx, query,
+		c.AddressBookID, c.FirstName, c.LastName, c.Phone, c.Email, c.Company, c.UID, c.VCardData, c.ETag, c.UpdatedAt, c.CreatedAt,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to upsert contact by uid: %w", err)
+	}
+	return nil
+}
+
+func (r *ContactRepository) DeleteByUID(ctx context.Context, uid string) error {
+	query := `DELETE FROM contacts WHERE uid = $1`
+	_, err := r.db.Exec(ctx, query, uid)
+	if err != nil {
+		return fmt.Errorf("failed to delete contact by uid: %w", err)
+	}
+	return nil
 }

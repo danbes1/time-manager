@@ -80,8 +80,11 @@ func main() {
 	}))
 
 	r.Route("/carddav", func(cardRouter chi.Router) {
+		cardRouter.MethodFunc("REPORT", "/address-books/{id}", carddavHandler.HandleAddressBookReport)
 		cardRouter.MethodFunc("PROPFIND", "/address-books/{id}", carddavHandler.ServeAddressBookProp)
 		cardRouter.Get("/address-books/{id}/{uid}.vcf}", carddavHandler.ServeContactVCard)
+		cardRouter.Put("/address-books/{id}/{uid}.vcf", carddavHandler.HandlePutContact)
+		cardRouter.Delete("/address-books/{id}/{uid}.vcf", carddavHandler.HandleDeleteContact)
 	})
 
 	r.Post("/api/auth/register", authHandler.Register)
