@@ -48,10 +48,11 @@ func main() {
 
 	go notificationScheduler.Start(schedulerCtx)
 
+	emailSvc := service.NewEmailService(*cfg)
 	vCardSvc := service.NewVCardService()
 	authSvc := service.NewAuthService(userRepo, cfg.JWTSecret)
 	contactSvc := service.NewContactService(contactRepo, vCardSvc)
-	eventSvc := service.NewEventService(eventRepo, notificationScheduler)
+	eventSvc := service.NewEventService(eventRepo, notificationScheduler, emailSvc)
 
 	authHandler := handler.NewAuthHandler(authSvc)
 	addressBookHandler := handler.NewAddressBookHandler(addressBookRepo)
@@ -79,8 +80,11 @@ func main() {
 	}))
 
 	r.Route("/carddav", func(cardRouter chi.Router) {
+		cardRouter.MethodFunc("REPORT", "/address-books/{id}", carddavHandler.HandleAddressBookReport)
 		cardRouter.MethodFunc("PROPFIND", "/address-books/{id}", carddavHandler.ServeAddressBookProp)
 		cardRouter.Get("/address-books/{id}/{uid}.vcf}", carddavHandler.ServeContactVCard)
+		cardRouter.Put("/address-books/{id}/{uid}.vcf", carddavHandler.HandlePutContact)
+		cardRouter.Delete("/address-books/{id}/{uid}.vcf", carddavHandler.HandleDeleteContact)
 	})
 
 	r.Post("/api/auth/register", authHandler.Register)
@@ -91,6 +95,8 @@ func main() {
 
 		subRouter.Post("/api/address-books", addressBookHandler.Create)
 		subRouter.Get("/api/address-books", addressBookHandler.GetByUserID)
+
+		subRouter.Get("/api/contacts", contactHandler.GetAllUserContacts)
 
 		subRouter.Get("/api/address-books/{id}/contacts", contactHandler.GetByBookID)
 		subRouter.Post("/api/address-books/{id}/contacts/import", contactHandler.ImportVCard)
@@ -125,6 +131,9 @@ func main() {
 	}
 
 	schedulerCancel()
+	// time.Sleep(1 * time.Second)
+	// dbPool.Close()
+
 	log.Printf("Завершение работы... Пока.\n")
 
 }

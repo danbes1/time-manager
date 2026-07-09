@@ -16,11 +16,21 @@ interface Event {
   end_time: string;
 }
 
+interface Contact {
+  id: number;
+  first_name: string;
+  last_name?: string;
+  email?: string;
+}
+
 export default function CalendarPage() {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<'day' | 'week' | 'month'>('week');
+
+  const [availableContacts, setAvailableContacts] = useState<Contact[]>([]);
+  const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -28,7 +38,6 @@ export default function CalendarPage() {
   const [startTimeInput, setStartTimeInput] = useState('12:00');
   const [endTimeInput, setEndTimeInput] = useState('13:00');
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
-  const [participantsInput, setParticipantsInput] = useState('');
 
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
@@ -47,8 +56,21 @@ export default function CalendarPage() {
       setEvents(data || []);
     } catch (err: any) {
       console.error(err.message);
-    } finally {
-      setLoading(false);
+    }
+  };
+
+  const fetchContacts = async () => {
+    try {
+      const response = await fetch(`${API_URL}/contacts`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setAvailableContacts((data || []).filter((c: Contact) => c.email));
+      }
+    } catch (err) {
+      console.error("Ошибка загрузки контактов для инпута:", err);
     }
   };
 
@@ -57,7 +79,10 @@ export default function CalendarPage() {
     if (savedView === 'day' || savedView === 'week' || savedView === 'month') {
       setView(savedView as 'day' | 'week' | 'month');
     }
-    fetchEvents();
+    
+    Promise.all([fetchEvents(), fetchContacts()]).then(() => {
+      setLoading(false);
+    });
   }, [currentDate, view]);
 
   const handleViewChange = (newView: 'day' | 'week' | 'month') => {
@@ -99,6 +124,7 @@ export default function CalendarPage() {
     
     setStartTimeInput(hourStr);
     setEndTimeInput(nextHourStr);
+    setSelectedEmails([]);
     setIsModalOpen(true);
   };
 
@@ -112,11 +138,6 @@ export default function CalendarPage() {
     const startTime = new Date(selectedDay.getFullYear(), selectedDay.getMonth(), selectedDay.getDate(), startH, startM);
     const endTime = new Date(selectedDay.getFullYear(), selectedDay.getMonth(), selectedDay.getDate(), endH, endM);
 
-    const participantsArray = participantsInput
-      .split(',')
-      .map(email => email.trim())
-      .filter(email => email !== '');
-
     try {
       const response = await fetch(`${API_URL}/events`, {
         method: 'POST',
@@ -126,7 +147,7 @@ export default function CalendarPage() {
           description,
           start_time: startTime.toISOString(),
           end_time: endTime.toISOString(),
-          participants: participantsArray
+          participants: selectedEmails
         }),
         credentials: 'include',
       });
@@ -137,10 +158,18 @@ export default function CalendarPage() {
       setIsModalOpen(false);
       setTitle('');
       setDescription('');
-      setParticipantsInput('');
+      setSelectedEmails([]);
       fetchEvents();
     } catch (err: any) {
       alert(err.message);
+    }
+  };
+
+  const toggleParticipant = (email: string) => {
+    if (selectedEmails.includes(email)) {
+      setSelectedEmails(selectedEmails.filter(e => e !== email));
+    } else {
+      setSelectedEmails([...selectedEmails, email]);
     }
   };
 
@@ -190,7 +219,6 @@ export default function CalendarPage() {
                   );
                 })}
               </div>
-
               <div className="flex-1 overflow-y-auto relative bg-slate-50/10">
                 
                 <CalendarHourGrid hours={hours} columnsCount={displayedDays.length} />
@@ -220,17 +248,13 @@ export default function CalendarPage() {
           <div className="bg-white w-full max-w-md p-6 rounded-3xl border border-slate-200 shadow-xl space-y-4">
             <div>
               <h3 className="font-bold text-slate-900 text-lg">Новое мероприятие</h3>
-              <p className="text-xs text-indigo-600 font-medium mt-0.5">
-                Дата: {selectedDay?.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
-              </p>
+              <p className="text-xs text-indigo-600 font-medium mt-0.5">Дата: {selectedDay?.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}</p>
             </div>
-
             <form onSubmit={handleCreateEvent} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Название встречи</label>
                 <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Синхронизация по бэкенду" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
               </div>
-
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Начало</label>
@@ -241,15 +265,41 @@ export default function CalendarPage() {
                   <input type="time" required value={endTimeInput} onChange={(e) => setEndTimeInput(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-indigo-500 font-mono" />
                 </div>
               </div>
-
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Описание / Повестка</label>
                 <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Обсуждаем структуру БД и CardDAV..." rows={2} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Пригласить коллег (Email через запятую)</label>
-                <input type="text" value={participantsInput} onChange={(e) => setParticipantsInput(e.target.value)} placeholder="colleague@example.com, manager@example.com" className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Пригласить коллег из адресной книги</label>
+                
+                {availableContacts.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto border border-slate-200 p-2.5 rounded-xl bg-slate-50/50 mt-1">
+                    {availableContacts.map((contact) => {
+                      const isSelected = selectedEmails.includes(contact.email!);
+                      return (
+                        <button
+                          key={contact.id}
+                          type="button"
+                          onClick={() => toggleParticipant(contact.email!)}
+                          className={`text-xs px-2.5 py-1 rounded-lg border font-medium transition-all cursor-pointer ${
+                            isSelected 
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' 
+                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          👤 {contact.first_name} {contact.last_name || ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 mt-1">В вашей адресной книге пока нет контактов с email-адресами.</p>
+                )}
+                
+                {selectedEmails.length > 0 && (
+                  <p className="text-[10px] text-indigo-600 font-semibold mt-1">Выбрано участников: {selectedEmails.length}</p>
+                )}
               </div>
 
               <div className="flex gap-2 pt-2">
